@@ -1,6 +1,16 @@
 # TouchDesigner GLSL Studies Engine (`td_shaders_engine_studies`)
 
-Motor visual interactivo y estudio de composición en tiempo real para **TouchDesigner 2025+**, que migra e integra los **1,001 shaders procedurales** de [**gokayfem/glsl-studies**](https://github.com/gokayfem/glsl-studies) (**653 estudios** en 44 colecciones + **348 showcases** de *Shader Skills*) dentro de una interfaz oscura de alto rendimiento estilo **ProSlate**, con **optimización automática de FPS/VRAM**, **cámara interactiva con el mouse** y **extracción dinámica de parámetros propios de cada GLSL**.
+Motor visual interactivo y estudio de composición en tiempo real para **TouchDesigner 2025+**, que migra e integra los **1,001 shaders procedurales** de [**gokayfem/glsl-studies**](https://github.com/gokayfem/glsl-studies) (**653 estudios** en 44 colecciones + **348 showcases** de *Shader Skills*) dentro de una interfaz oscura de alto rendimiento estilo **ProSlate Obsidian & Electric Cyan**, con **faders GLSL personalizados**, **optimización automática de FPS/VRAM**, **cámara interactiva con el mouse** y **extracción dinámica de parámetros propios de cada GLSL**.
+
+---
+
+## Interfaz ProSlate Studio (`1660 × 860`)
+
+### Vista Principal — Browser de Estudios, Monitor Interactivo, Mixer GLSL e Inspector Dinámico
+![GLSL Studies Studio — Vista Principal](docs/ui_studio_main.png)
+
+### Colección `showcase_raymarch` — Miniaturas Pre-Renderizadas, Favoritos (`★ FAV`) y Uniforms Propios
+![GLSL Studies Studio — Showcases Raymarch](docs/ui_showcases_raymarch.png)
 
 ---
 
@@ -71,7 +81,10 @@ En cualquier shader que exponga parámetros de cámara (`CAMERA`/`TARGET`, `CAM_
 
 ```text
 td_shaders_engine_studies/
-├── v1.14.toe                         # Proyecto TouchDesigner 2025+ listo para abrir
+├── v1.15.toe                         # Proyecto TouchDesigner 2025+ listo para abrir (ProSlate UI)
+├── docs/
+│   ├── ui_studio_main.png            # Captura de la interfaz principal (estudios + mixer GLSL)
+│   └── ui_showcases_raymarch.png     # Captura de showcases + favoritos + inspector dinámico
 ├── td_engine/
 │   ├── build_catalog.py              # Indexa los 1,001 shaders → catalog.json
 │   ├── td_glsl_studies.py            # Transpilador GLSL, extractor de uniforms, favoritos, presets y bypass VRAM
@@ -106,7 +119,7 @@ td_shaders_engine_studies/
    ```
    *(Todas las rutas son 100% relativas a `project.folder` y `td_engine/`, no requiere editar ningún archivo).*
 
-3. **Abre `v1.14.toe` en TouchDesigner** y haz clic derecho en `/project1/glsl_studies_studio` → **View...** (o `op('/project1/glsl_studies_studio').openViewer()`).
+3. **Abre `v1.15.toe` en TouchDesigner** y haz clic derecho en `/project1/glsl_studies_studio` → **View...** (o `op('/project1/glsl_studies_studio').openViewer()`).
 
 4. *(Opcional)* **Reconstruir la interfaz o regenerar catálogo / miniaturas:**
    ```bash
