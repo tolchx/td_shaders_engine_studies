@@ -1,0 +1,16 @@
+# TouchDesigner backups & local caches
+Backup/
+.agents/
+.claude/
+.tdmcp/
+v1.toe
+*.toe.dir/
+
+# Upstream GLSL Studies repository (cloned locally via README instructions)
+glsl-studies-repo/
+
+# Python caches
+__pycache__/
+*.pyc
+*.pyo
+.venv/
