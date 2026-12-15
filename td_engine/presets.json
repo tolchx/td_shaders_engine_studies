@@ -1,0 +1,113 @@
+{
+  "1": {
+    "cam": [
+      0.0,
+      0.0,
+      1.0
+    ],
+    "slots": {
+      "1": {
+        "shader_id": "mechanical/01",
+        "active": true,
+        "mix": 1.0,
+        "blend": "over",
+        "speed": 1.0,
+        "resscale": 1.0,
+        "pars": {
+          "Hueoffset": 0.0,
+          "Saturation": 1.0,
+          "Contrast": 1.0,
+          "Gamma": 1.0,
+          "Brightness": 1.0,
+          "Uuopen": 0.0,
+          "Uucammode": 0,
+          "Uulightmode": 0,
+          "Croll": 0.55,
+          "Ccamerax": 1.13,
+          "Ccameray": -2.6,
+          "Ccameraz": 1.52,
+          "Ctargetx": 0.0,
+          "Ctargety": 0.0,
+          "Ctargetz": 0.78,
+          "Cframex": 4.38,
+          "Cframey": 2.78,
+          "Cpitch": 0.256,
+          "Cminor": 0.326,
+          "Cmajor": 0.448
+        }
+      },
+      "2": {
+        "shader_id": "",
+        "active": false,
+        "mix": 0.0,
+        "blend": "over",
+        "speed": 1.0,
+        "resscale": 1.0,
+        "pars": {
+          "Uopen": 0.0,
+          "Uslide": 0.0,
+          "Uexposure": 1.0,
+          "Useed": 0.0,
+          "Uloop": 0.0,
+          "Ucammode": 0,
+          "Ulightmode": 0,
+          "Uview": 0,
+          "Udebug": 0,
+          "Hueoffset": 0.0,
+          "Saturation": 1.0,
+          "Contrast": 1.0,
+          "Gamma": 1.0,
+          "Brightness": 1.0
+        }
+      },
+      "3": {
+        "shader_id": "",
+        "active": false,
+        "mix": 0.0,
+        "blend": "over",
+        "speed": 1.0,
+        "resscale": 1.0,
+        "pars": {
+          "Uopen": 0.0,
+          "Uslide": 0.0,
+          "Uexposure": 1.0,
+          "Useed": 0.0,
+          "Uloop": 0.0,
+          "Ucammode": 0,
+          "Ulightmode": 0,
+          "Uview": 0,
+          "Udebug": 0,
+          "Hueoffset": 0.0,
+          "Saturation": 1.0,
+          "Contrast": 1.0,
+          "Gamma": 1.0,
+          "Brightness": 1.0
+        }
+      },
+      "4": {
+        "shader_id": "",
+        "active": false,
+        "mix": 0.0,
+        "blend": "over",
+        "speed": 1.0,
+        "resscale": 1.0,
+        "pars": {
+          "Uopen": 0.0,
+          "Uslide": 0.0,
+          "Uexposure": 1.0,
+          "Useed": 0.0,
+          "Uloop": 0.0,
+          "Ucammode": 0,
+          "Ulightmode": 0,
+          "Uview": 0,
+          "Udebug": 0,
+          "Hueoffset": 0.0,
+          "Saturation": 1.0,
+          "Contrast": 1.0,
+          "Gamma": 1.0,
+          "Brightness": 1.0
+        }
+      }
+    }
+  }
+}

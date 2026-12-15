@@ -7,14 +7,61 @@ import math
 import re
 from pathlib import Path
 
-REPO_ROOT = Path(r"C:\Users\Tolch\Documents\AI_Code\glsl_studies\glsl-studies-repo")
-CATALOG_PATH = Path(r"C:\Users\Tolch\Documents\AI_Code\glsl_studies\td_engine\catalog.json")
-FAVORITES_PATH = Path(r"C:\Users\Tolch\Documents\AI_Code\glsl_studies\td_engine\favorites.json")
-SHOWCASE_THUMBS_DIR = Path(r"C:\Users\Tolch\Documents\AI_Code\glsl_studies\td_engine\showcase_thumbs")
+ENGINE_DIR = Path(__file__).resolve().parent
+PROJECT_ROOT = ENGINE_DIR.parent
+REPO_ROOT = PROJECT_ROOT / "glsl-studies-repo"
+CATALOG_PATH = ENGINE_DIR / "catalog.json"
+FAVORITES_PATH = ENGINE_DIR / "favorites.json"
+PRESETS_PATH = ENGINE_DIR / "presets.json"
+SHOWCASE_THUMBS_DIR = ENGINE_DIR / "showcase_thumbs"
+CUSTOM_SHADERS_DIR = ENGINE_DIR / "custom_shaders"
+RECORDINGS_DIR = PROJECT_ROOT / "recordings"
 
 _CATALOG_CACHE = None
 _BY_ID_CACHE = None
 _FAVORITES_CACHE = None
+
+
+def load_presets():
+    if PRESETS_PATH.is_file():
+        try:
+            return json.loads(PRESETS_PATH.read_text(encoding="utf-8"))
+        except Exception:
+            return {}
+    return {}
+
+
+def save_presets(data: dict):
+    PRESETS_PATH.write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+
+def save_custom_shader(shader_id: str, glsl_text: str, title_suffix: str = "Custom"):
+    """Save a modified GLSL shader into td_engine/custom_shaders/ and register it in catalog cache."""
+    CUSTOM_SHADERS_DIR.mkdir(parents=True, exist_ok=True)
+    safe = re.sub(r"[^a-zA-Z0-9_]+", "_", shader_id).strip("_")
+    idx = 1
+    while (CUSTOM_SHADERS_DIR / f"{safe}_{idx:02d}.glsl").is_file():
+        idx += 1
+    fname = f"{safe}_{idx:02d}.glsl"
+    out_file = CUSTOM_SHADERS_DIR / fname
+    out_file.write_text(glsl_text, encoding="utf-8")
+
+    new_id = f"custom/{safe}_{idx:02d}"
+    meta = {
+        "id": new_id,
+        "category": "study",
+        "group": "custom",
+        "title": f"{safe.replace('_', ' ').title()} ({title_suffix} {idx})",
+        "live": str(out_file),
+        "preview": "",
+        "uniforms": [],
+        "defaults": {},
+        "is_custom": True,
+    }
+    cat = load_catalog()
+    cat.insert(0, meta)
+    _BY_ID_CACHE[new_id] = meta
+    return meta
 
 
 def load_favorites():
@@ -70,6 +117,21 @@ def load_catalog():
     global _CATALOG_CACHE, _BY_ID_CACHE
     if _CATALOG_CACHE is None:
         _CATALOG_CACHE = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
+        # Also load any user-saved custom shaders from td_engine/custom_shaders/
+        if CUSTOM_SHADERS_DIR.is_dir():
+            for p in sorted(CUSTOM_SHADERS_DIR.glob("*.glsl")):
+                cid = f"custom/{p.stem}"
+                _CATALOG_CACHE.insert(0, {
+                    "id": cid,
+                    "category": "study",
+                    "group": "custom",
+                    "title": p.stem.replace("_", " ").title(),
+                    "live": str(p),
+                    "preview": "",
+                    "uniforms": [],
+                    "defaults": {},
+                    "is_custom": True,
+                })
         _BY_ID_CACHE = {item["id"]: item for item in _CATALOG_CACHE}
     return _CATALOG_CACHE
 
@@ -385,7 +447,8 @@ def apply_shader_to_slot(slot_comp, shader_id: str, activate: bool = True):
     if not meta:
         return False, f"Unknown shader_id: {shader_id}"
 
-    glsl_path = REPO_ROOT / meta["live"]
+    live_p = Path(meta["live"])
+    glsl_path = live_p if live_p.is_absolute() else (REPO_ROOT / meta["live"])
     if not glsl_path.is_file():
         return False, f"Missing file: {glsl_path}"
 

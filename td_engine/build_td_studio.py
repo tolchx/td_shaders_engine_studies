@@ -7,8 +7,9 @@ Builds /project1/glsl_studies_studio in TouchDesigner:
 - Standalone COMP spawner (/project1/scenes) for using shaders in custom TD networks
 """
 import sys
+from pathlib import Path
 from td import *
-TD_ENGINE_DIR = r"C:\Users\Tolch\Documents\AI_Code\glsl_studies\td_engine"
+TD_ENGINE_DIR = str(Path(__file__).resolve().parent)
 if TD_ENGINE_DIR not in sys.path:
     sys.path.insert(0, TD_ENGINE_DIR)
 
@@ -303,6 +304,12 @@ def build():
     p_mon_mode.val = "preview"
     p_prev_sid = spage.appendStr("Previewid", label="Preview Shader ID")[0]
     p_prev_sid.val = "mechanical/01"
+    p_act_pre = spage.appendInt("Activepreset", label="Active Preset (1-6)")[0]
+    p_act_pre.default = 1
+    p_act_pre.val = 1
+    p_xfade = spage.appendFloat("Crossfadesec", label="Preset Crossfade (s)")[0]
+    p_xfade.default = 1.0
+    p_xfade.val = 1.0
 
     # Interactive Camera / Mouse state (driven by mon_view mouse drag)
     spage.appendFloat("Mouseu", label="Mouse U")[0].val = 0.5
@@ -379,6 +386,182 @@ def build():
     studio_out.nodeX = 200
     studio_out.nodeY = -300
 
+    # ------------------------------------------------------------------
+    # PRO LIVE OUTPUTS: Fullscreen Window, Spout, NDI, MP4 Recorder
+    # ------------------------------------------------------------------
+    win_out = engine.create(windowCOMP, "window_out")
+    win_out.par.winop = out_mix.path
+    win_out.par.borders = False
+    win_out.par.size = "fill"
+    win_out.nodeX = 1150
+    win_out.nodeY = -420
+
+    spout_out = engine.create(syphonspoutoutTOP, "spout_out")
+    spout_out.par.sendername = "TD_GLSL_Studies"
+    spout_out.bypass = True
+    spout_out.inputConnectors[0].connect(out_mix)
+    spout_out.nodeX = 1150
+    spout_out.nodeY = -520
+
+    ndi_out = engine.create(ndioutTOP, "ndi_out")
+    ndi_out.par.name = "TD_GLSL_Studies"
+    ndi_out.bypass = True
+    ndi_out.inputConnectors[0].connect(out_mix)
+    ndi_out.nodeX = 1150
+    ndi_out.nodeY = -620
+
+    rec_out = engine.create(moviefileoutTOP, "rec_out")
+    rec_out.par.record = False
+    rec_out.bypass = True
+    rec_out.inputConnectors[0].connect(out_mix)
+    rec_out.nodeX = 1150
+    rec_out.nodeY = -720
+
+    # ------------------------------------------------------------------
+    # AUDIO-REACTIVITY + LFO MODULATOR RACK (0ms when bypassed)
+    # ------------------------------------------------------------------
+    mod_comp = engine.create(baseCOMP, "audio_mod")
+    mod_comp.nodeX = 500
+    mod_comp.nodeY = -650
+    mpage = mod_comp.appendCustomPage("Modulator")
+    mpage.appendToggle("Audioactive", label="Audio In Active")[0].val = False
+    mpage.appendToggle("Lfoactive", label="LFO Active")[0].val = False
+    p_lfreq = mpage.appendFloat("Lfofreq", label="LFO Frequency (Hz)")[0]
+    p_lfreq.default = 0.25
+    p_lfreq.val = 0.25
+    p_mamt = mpage.appendFloat("Modamount", label="Modulation Amount")[0]
+    p_mamt.default = 0.5
+    p_mamt.val = 0.5
+    p_mtgt = mpage.appendMenu("Modtarget", label="Mod Target")[0]
+    p_mtgt.menuNames = ["camyaw", "hue", "speed", "uopen"]
+    p_mtgt.menuLabels = ["Camera Orbit (Yaw)", "Hue Shift", "Shader Speed", "Cutaway (uOpen)"]
+    p_mtgt.val = "camyaw"
+
+    ain = mod_comp.create(audiodeviceinCHOP, "audio_in")
+    ain.par.active = False
+    ain.bypass = True
+    ain.nodeX = -200
+    ain.nodeY = 80
+    anlz = mod_comp.create(analyzeCHOP, "analyze1")
+    anlz.par.function = "rms"
+    anlz.bypass = True
+    anlz.inputConnectors[0].connect(ain)
+    anlz.nodeX = 0
+    anlz.nodeY = 80
+    null_aud = mod_comp.create(nullCHOP, "null_audio")
+    null_aud.inputConnectors[0].connect(anlz)
+    null_aud.nodeX = 200
+    null_aud.nodeY = 80
+
+    lfo = mod_comp.create(lfoCHOP, "lfo1")
+    lfo.par.frequency.expr = "parent().par.Lfofreq.eval()"
+    lfo.bypass = True
+    lfo.nodeX = -200
+    lfo.nodeY = -80
+    null_lfo = mod_comp.create(nullCHOP, "null_lfo")
+    null_lfo.inputConnectors[0].connect(lfo)
+    null_lfo.nodeX = 0
+    null_lfo.nodeY = -80
+
+    mod_exec = mod_comp.create(executeDAT, "mod_exec")
+    mod_exec.par.framestart = True
+    mod_exec.nodeX = 200
+    mod_exec.nodeY = -80
+    mod_exec.text = f"""def onFrameStart(frame):
+    mc = op('{mod_comp.path}')
+    if not mc: return
+    a_on = bool(mc.par.Audioactive.eval())
+    l_on = bool(mc.par.Lfoactive.eval())
+    if not a_on and not l_on:
+        return
+    val = 0.0
+    if a_on:
+        na = mc.op('null_audio')
+        if na and na.numChans > 0:
+            val += float(na[0].eval()) * 3.0
+    if l_on:
+        nl = mc.op('null_lfo')
+        if nl and nl.numChans > 0:
+            val += float(nl[0].eval())
+    amt = float(mc.par.Modamount.eval())
+    tgt = mc.par.Modtarget.eval()
+    s = op('{studio.path}')
+    sp = s.op('engine/slot_preview')
+    if tgt == 'camyaw':
+        s.par.Camyaw = float(s.par.Camyaw.eval()) + val * amt * 0.04
+    elif tgt == 'hue' and sp:
+        sp.par.Hueoffset = ((val * amt * 180.0) % 360.0) - 180.0
+    elif tgt == 'speed' and sp:
+        sp.par.Speed = max(0.0, min(3.0, 1.0 + val * amt))
+    elif tgt == 'uopen' and sp and hasattr(sp.par, 'Uuopen'):
+        sp.par.Uuopen = max(0.0, min(1.0, 0.5 + val * amt * 0.5))
+"""
+
+    # ------------------------------------------------------------------
+    # OSC BRIDGE (Port 9000, inactive by default -> 0ms overhead)
+    # ------------------------------------------------------------------
+    osc_in = engine.create(oscinCHOP, "osc_in")
+    osc_in.par.port = 9000
+    osc_in.par.active = False
+    osc_in.bypass = True
+    osc_in.nodeX = 720
+    osc_in.nodeY = -650
+
+    osc_exec = engine.create(chopexecuteDAT, "osc_exec")
+    osc_exec.par.chop = osc_in.path
+    osc_exec.par.valuechange = True
+    osc_exec.nodeX = 900
+    osc_exec.nodeY = -650
+    osc_exec.text = f"""def onValueChange(channel, sampleIndex, val, prev):
+    ctrl = op('{engine.path}/controller').module
+    s = op('{studio.path}')
+    n = channel.name.lower().lstrip('/')
+    if n in ('mix1', 'mix2', 'mix3', 'mix4'):
+        ctrl.set_slot_mix(int(n[-1]), float(val))
+    elif n in ('pwr1', 'pwr2', 'pwr3', 'pwr4'):
+        ctrl.toggle_slot_power(int(n[-1]), float(val) > 0.5)
+    elif n == 'resscale':
+        ctrl.set_global_resscale(max(0.25, min(1.0, float(val))))
+    elif n == 'camyaw':
+        s.par.Camyaw = float(val)
+    elif n == 'camzoom':
+        s.par.Camzoom = max(0.2, min(4.0, float(val)))
+    elif n == 'preset' and int(val) >= 1:
+        ctrl.recall_preset(int(val))
+"""
+
+    # Preset Crossfade Engine (runs only during an active fade)
+    xfade_exec = engine.create(executeDAT, "xfade_exec")
+    xfade_exec.par.framestart = True
+    xfade_exec.nodeX = 320
+    xfade_exec.nodeY = -780
+    xfade_exec.text = f"""_ACTIVE_FADE = None
+
+def start_fade(targets, duration_sec):
+    global _ACTIVE_FADE
+    eng = op('{engine.path}')
+    starts = {{}}
+    for idx, tgt_mix in targets.items():
+        sl = eng.op(f'scene_{{idx}}')
+        starts[idx] = float(sl.par.Mix.eval()) if sl else 0.0
+    _ACTIVE_FADE = {{'starts': starts, 'targets': targets, 't0': absTime.seconds, 'dur': max(0.05, float(duration_sec))}}
+
+def onFrameStart(frame):
+    global _ACTIVE_FADE
+    if not _ACTIVE_FADE:
+        return
+    ctrl = op('{engine.path}/controller').module
+    elapsed = absTime.seconds - _ACTIVE_FADE['t0']
+    alpha = min(1.0, elapsed / _ACTIVE_FADE['dur'])
+    for idx, tgt_mix in _ACTIVE_FADE['targets'].items():
+        st = _ACTIVE_FADE['starts'][idx]
+        cur = st + (tgt_mix - st) * alpha
+        ctrl.set_slot_mix(idx, cur)
+        ctrl.update_slot_ui(idx)
+    if alpha >= 1.0:
+        _ACTIVE_FADE = None
+"""
+
     # Telemetry Perform CHOP
     perf = engine.create(performCHOP, "perf1")
     perf.par.msec = True
@@ -441,8 +624,9 @@ def onFrameStart(frame):
     ctrl_dat = engine.create(textDAT, "controller")
     ctrl_dat.nodeX = 300
     ctrl_dat.nodeY = -650
-    ctrl_dat.text = '''import sys
-TD_ENGINE_DIR = r"C:\\Users\\Tolch\\Documents\\AI_Code\\glsl_studies\\td_engine"
+    ctrl_dat.text = '''import sys, datetime
+from pathlib import Path
+TD_ENGINE_DIR = str(Path(project.folder) / "td_engine")
 if TD_ENGINE_DIR not in sys.path:
     sys.path.insert(0, TD_ENGINE_DIR)
 import td_glsl_studies as gs
@@ -658,6 +842,151 @@ def spawn_standalone_comp(shader_id=None):
         upage.appendInt(pname, label=pname)[0].val = 0
     gs.apply_shader_to_slot(comp, shader_id, activate=True)
     ui.status = f"Spawned standalone shader COMP at {comp.path}"
+
+# --- PRO LIVE FEATURES: Presets, Output, Spout/NDI, REC, Audio/LFO, OSC, Edit/Save GLSL ---
+
+def save_preset(slot_num=None):
+    pnum = int(slot_num or STUDIO.par.Activepreset.eval())
+    STUDIO.par.Activepreset = pnum
+    data = gs.load_presets()
+    slots_state = {}
+    for i in range(1, 5):
+        sl = ENGINE.op(f'scene_{i}')
+        if not sl: continue
+        upars = {}
+        for cp in sl.customPages:
+            if cp.name in ('Uniforms', 'Color & Post'):
+                for p in cp.pars:
+                    upars[p.name] = p.eval()
+        slots_state[str(i)] = {
+            'shader_id': sl.par.Shaderid.eval(),
+            'active': bool(sl.par.Active.eval()),
+            'mix': float(sl.par.Mix.eval()),
+            'blend': sl.par.Blendmode.eval(),
+            'speed': float(sl.par.Speed.eval()),
+            'resscale': float(sl.par.Resscale.eval()),
+            'pars': upars,
+        }
+    data[str(pnum)] = {
+        'cam': [float(STUDIO.par.Camyaw.eval()), float(STUDIO.par.Campitch.eval()), float(STUDIO.par.Camzoom.eval())],
+        'slots': slots_state,
+    }
+    gs.save_presets(data)
+    ui.status = f"Saved Preset P{pnum} to presets.json"
+
+def recall_preset(slot_num):
+    pnum = int(slot_num)
+    STUDIO.par.Activepreset = pnum
+    data = gs.load_presets()
+    p = data.get(str(pnum))
+    if not p:
+        ui.status = f"Preset P{pnum} is empty — click SAVE P# first"
+        return
+    cam = p.get('cam', [0.0, 0.0, 1.0])
+    STUDIO.par.Camyaw, STUDIO.par.Campitch, STUDIO.par.Camzoom = cam[0], cam[1], cam[2]
+    fade_targets = {}
+    for i in range(1, 5):
+        st = p.get('slots', {}).get(str(i))
+        sl = ENGINE.op(f'scene_{i}')
+        if not st or not sl: continue
+        sid = st.get('shader_id', '')
+        sl.par.Blendmode = st.get('blend', 'over')
+        sl.par.Speed = float(st.get('speed', 1.0))
+        sl.par.Resscale = float(st.get('resscale', 1.0))
+        if sid:
+            gs.apply_shader_to_slot(sl, sid, activate=bool(st.get('active', False)))
+            for pname, pval in st.get('pars', {}).items():
+                if hasattr(sl.par, pname):
+                    try: setattr(sl.par, pname, pval)
+                    except Exception: pass
+        else:
+            gs.set_slot_active(sl, False)
+        fade_targets[i] = float(st.get('mix', 0.0)) if st.get('active', False) else 0.0
+    STUDIO.par.Monitormode = 'mix'
+    xf = ENGINE.op('xfade_exec')
+    if xf:
+        xf.module.start_fade(fade_targets, float(STUDIO.par.Crossfadesec.eval()))
+    ui.status = f"Recalled Preset P{pnum} (crossfade {STUDIO.par.Crossfadesec.eval():.1f}s)"
+
+def toggle_output_window():
+    w = ENGINE.op('window_out')
+    if not w: return
+    if w.isOpen:
+        w.par.winclose.pulse()
+    else:
+        w.par.winopen.pulse()
+
+def toggle_spout(state):
+    sp = ENGINE.op('spout_out')
+    if sp: sp.bypass = not bool(state)
+
+def toggle_ndi(state):
+    nd = ENGINE.op('ndi_out')
+    if nd: nd.bypass = not bool(state)
+
+def toggle_record(state):
+    rec = ENGINE.op('rec_out')
+    if not rec: return
+    if bool(state):
+        gs.RECORDINGS_DIR.mkdir(parents=True, exist_ok=True)
+        ts = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+        rec.par.file = str(gs.RECORDINGS_DIR / f"glsl_studio_{ts}.mp4")
+        rec.bypass = False
+        rec.par.record = True
+        ui.status = f"Recording -> {rec.par.file.eval()}"
+    else:
+        rec.par.record = False
+        rec.bypass = True
+        ui.status = "Recording stopped"
+
+def toggle_audio_mod(state):
+    mc = ENGINE.op('audio_mod')
+    if not mc: return
+    on = bool(state)
+    mc.par.Audioactive = on
+    mc.op('audio_in').par.active = on
+    mc.op('audio_in').bypass = not on
+    mc.op('analyze1').bypass = not on
+
+def toggle_lfo_mod(state):
+    mc = ENGINE.op('audio_mod')
+    if not mc: return
+    on = bool(state)
+    mc.par.Lfoactive = on
+    mc.op('lfo1').bypass = not on
+
+def toggle_osc(state):
+    o = ENGINE.op('osc_in')
+    if not o: return
+    on = bool(state)
+    o.par.active = on
+    o.bypass = not on
+
+def edit_active_glsl():
+    insp = STUDIO.op('ui_main/ui_sidepanel/inspector')
+    target = op(insp.par.op.eval()) if insp else ENGINE.op('slot_preview')
+    if not target: return
+    sid = target.par.Shaderid.eval()
+    meta = gs.get_shader_meta(sid)
+    if not meta: return
+    live_p = Path(meta['live'])
+    full_p = live_p if live_p.is_absolute() else (gs.REPO_ROOT / meta['live'])
+    if full_p.is_file():
+        ui.viewFile(str(full_p))
+
+def save_active_as_custom():
+    insp = STUDIO.op('ui_main/ui_sidepanel/inspector')
+    target = op(insp.par.op.eval()) if insp else ENGINE.op('slot_preview')
+    if not target: return
+    sid = target.par.Shaderid.eval() or "shader"
+    meta = gs.get_shader_meta(sid)
+    if not meta: return
+    live_p = Path(meta['live'])
+    full_p = live_p if live_p.is_absolute() else (gs.REPO_ROOT / meta['live'])
+    raw = full_p.read_text(encoding='utf-8', errors='ignore') if full_p.is_file() else target.op('frag_dat').text
+    new_meta = gs.save_custom_shader(sid, raw)
+    refresh_browser()
+    ui.status = f"Saved custom shader: {new_meta['id']}"
 '''
 
     # ------------------------------------------------------------------
@@ -749,6 +1078,105 @@ def spawn_standalone_comp(shader_id=None):
     pe_pa.par.panel = btn_panic.path
     pe_pa.par.offtoon = True
     pe_pa.text = f"def onOffToOn(panelValue):\n    op('{ctrl_dat.path}').module.panic_all_off()\n"
+
+    # ------------------------------------------------------------------
+    # LIVE BAR (34px) — Presets P1..P6, Audio/LFO, OSC, Output, Spout/NDI, REC
+    # ------------------------------------------------------------------
+    livebar = studio.create(containerCOMP, "ui_livebar")
+    livebar.par.w = 1640
+    livebar.par.h = 34
+    livebar.par.hmode = "fill"
+    livebar.par.align = "horizlr"
+    livebar.par.alignorder = 0.5
+    set_bg_border(livebar, "panel_base", "outline_static")
+
+    make_label(livebar, "lbl_pre", "  PRESETS:", w=74, h=34, font_size=10, color_key="text_dim", order=0.0)
+    for p_idx in range(1, 7):
+        bp = make_button(livebar, f"btn_pre_{p_idx}", f"P{p_idx}", w=40, h=24, order=0.1 * p_idx)
+        cond_pr = f"int(op('{studio.path}').par.Activepreset.eval()) == {p_idx}"
+        bp.par.bgcolorr.expr = f"{c_on[0]} if {cond_pr} else {c_off[0]}"
+        bp.par.bgcolorg.expr = f"{c_on[1]} if {cond_pr} else {c_off[1]}"
+        bp.par.bgcolorb.expr = f"{c_on[2]} if {cond_pr} else {c_off[2]}"
+        pe_p = livebar.create(panelexecuteDAT, f"pe_pre_{p_idx}")
+        pe_p.par.panel = bp.path
+        pe_p.par.offtoon = True
+        pe_p.text = f"def onOffToOn(panelValue):\n    op('{ctrl_dat.path}').module.recall_preset({p_idx})\n"
+
+    btn_save_pre = make_button(livebar, "btn_save_pre", "SAVE P#", w=70, h=24, order=1.0, off_color="button_accent")
+    pe_sp_pre = livebar.create(panelexecuteDAT, "pe_save_pre")
+    pe_sp_pre.par.panel = btn_save_pre.path
+    pe_sp_pre.par.offtoon = True
+    pe_sp_pre.text = f"def onOffToOn(panelValue):\n    op('{ctrl_dat.path}').module.save_preset()\n"
+
+    make_label(livebar, "lbl_mod", "   MOD & IO:", w=85, h=34, font_size=10, color_key="text_dim", order=2.0)
+
+    btn_aud = make_button(livebar, "btn_audio", "AUDIO", w=65, h=24, order=2.1, toggle=True, val=0)
+    pe_aud = livebar.create(panelexecuteDAT, "pe_audio")
+    pe_aud.par.panel = btn_aud.path
+    pe_aud.par.offtoon = pe_aud.par.ontooff = True
+    pe_aud.text = (
+        f"def onOffToOn(panelValue):\n    op('{ctrl_dat.path}').module.toggle_audio_mod(True)\n"
+        f"def onOnToOff(panelValue):\n    op('{ctrl_dat.path}').module.toggle_audio_mod(False)\n"
+    )
+
+    btn_lfo = make_button(livebar, "btn_lfo", "LFO", w=52, h=24, order=2.2, toggle=True, val=0)
+    pe_lfo = livebar.create(panelexecuteDAT, "pe_lfo")
+    pe_lfo.par.panel = btn_lfo.path
+    pe_lfo.par.offtoon = pe_lfo.par.ontooff = True
+    pe_lfo.text = (
+        f"def onOffToOn(panelValue):\n    op('{ctrl_dat.path}').module.toggle_lfo_mod(True)\n"
+        f"def onOnToOff(panelValue):\n    op('{ctrl_dat.path}').module.toggle_lfo_mod(False)\n"
+    )
+
+    btn_mod_insp = make_button(livebar, "btn_mod_pars", "MOD PARS", w=78, h=24, order=2.3)
+    pe_mi = livebar.create(panelexecuteDAT, "pe_mod_pars")
+    pe_mi.par.panel = btn_mod_insp.path
+    pe_mi.par.offtoon = True
+    pe_mi.text = f"def onOffToOn(panelValue):\n    op('{studio.path}/ui_main/ui_sidepanel/inspector').par.op = '{mod_comp.path}'\n"
+
+    btn_osc = make_button(livebar, "btn_osc", "OSC :9000", w=80, h=24, order=2.4, toggle=True, val=0)
+    pe_osc = livebar.create(panelexecuteDAT, "pe_osc")
+    pe_osc.par.panel = btn_osc.path
+    pe_osc.par.offtoon = pe_osc.par.ontooff = True
+    pe_osc.text = (
+        f"def onOffToOn(panelValue):\n    op('{ctrl_dat.path}').module.toggle_osc(True)\n"
+        f"def onOnToOff(panelValue):\n    op('{ctrl_dat.path}').module.toggle_osc(False)\n"
+    )
+
+    make_label(livebar, "lbl_out", "   OUTPUT:", w=75, h=34, font_size=10, color_key="text_dim", order=3.0)
+
+    btn_outwin = make_button(livebar, "btn_outwin", "OUT WIN", w=76, h=24, order=3.1)
+    pe_ow = livebar.create(panelexecuteDAT, "pe_outwin")
+    pe_ow.par.panel = btn_outwin.path
+    pe_ow.par.offtoon = True
+    pe_ow.text = f"def onOffToOn(panelValue):\n    op('{ctrl_dat.path}').module.toggle_output_window()\n"
+
+    btn_spout = make_button(livebar, "btn_spout", "SPOUT", w=64, h=24, order=3.2, toggle=True, val=0)
+    pe_spt = livebar.create(panelexecuteDAT, "pe_spout")
+    pe_spt.par.panel = btn_spout.path
+    pe_spt.par.offtoon = pe_spt.par.ontooff = True
+    pe_spt.text = (
+        f"def onOffToOn(panelValue):\n    op('{ctrl_dat.path}').module.toggle_spout(True)\n"
+        f"def onOnToOff(panelValue):\n    op('{ctrl_dat.path}').module.toggle_spout(False)\n"
+    )
+
+    btn_ndi = make_button(livebar, "btn_ndi", "NDI", w=52, h=24, order=3.3, toggle=True, val=0)
+    pe_ndi = livebar.create(panelexecuteDAT, "pe_ndi")
+    pe_ndi.par.panel = btn_ndi.path
+    pe_ndi.par.offtoon = pe_ndi.par.ontooff = True
+    pe_ndi.text = (
+        f"def onOffToOn(panelValue):\n    op('{ctrl_dat.path}').module.toggle_ndi(True)\n"
+        f"def onOnToOff(panelValue):\n    op('{ctrl_dat.path}').module.toggle_ndi(False)\n"
+    )
+
+    btn_rec = make_button(livebar, "btn_rec", "● REC MP4", w=86, h=24, order=3.4, toggle=True, val=0, on_color="warning_red")
+    pe_rec = livebar.create(panelexecuteDAT, "pe_rec")
+    pe_rec.par.panel = btn_rec.path
+    pe_rec.par.offtoon = pe_rec.par.ontooff = True
+    pe_rec.text = (
+        f"def onOffToOn(panelValue):\n    op('{ctrl_dat.path}').module.toggle_record(True)\n"
+        f"def onOnToOff(panelValue):\n    op('{ctrl_dat.path}').module.toggle_record(False)\n"
+    )
 
     # ------------------------------------------------------------------
     # MAIN BODY (horizlr: Left Browser | Center Workspace | Right Side Panel)
@@ -1193,7 +1621,7 @@ def onOnToOff(panelValue):
     # Dynamic Universal Parameter Inspector
     insp = side.create(parameterCOMP, "inspector")
     insp.par.w = 360
-    insp.par.h = 734
+    insp.par.h = 700
     insp.par.hmode = "fill"
     insp.par.vmode = "fill"
     insp.par.alignorder = 2.0
@@ -1203,6 +1631,27 @@ def onOnToOff(panelValue):
     insp.par.separators = False
     insp.par.header = True
     insp.par.bgcolorr, insp.par.bgcolorg, insp.par.bgcolorb, insp.par.bgalpha = PALETTE["panel_base"]
+
+    # Side Footer: EDIT GLSL + SAVE CUSTOM
+    side_foot = side.create(containerCOMP, "side_footer")
+    side_foot.par.w = 360
+    side_foot.par.h = 34
+    side_foot.par.hmode = "fill"
+    side_foot.par.align = "horizlr"
+    side_foot.par.alignorder = 3.0
+    set_bg_border(side_foot, "panel_header", "outline_static")
+
+    btn_ed = make_button(side_foot, "btn_edit_glsl", "EDIT GLSL", w=176, h=26, order=0.0)
+    pe_ed = side_foot.create(panelexecuteDAT, "pe_edit_glsl")
+    pe_ed.par.panel = btn_ed.path
+    pe_ed.par.offtoon = True
+    pe_ed.text = f"def onOffToOn(panelValue):\n    op('{ctrl_dat.path}').module.edit_active_glsl()\n"
+
+    btn_sc = make_button(side_foot, "btn_save_custom", "SAVE CUSTOM", w=176, h=26, order=1.0, off_color="button_accent")
+    pe_sc = side_foot.create(panelexecuteDAT, "pe_save_custom")
+    pe_sc.par.panel = btn_sc.path
+    pe_sc.par.offtoon = True
+    pe_sc.text = f"def onOffToOn(panelValue):\n    op('{ctrl_dat.path}').module.save_active_as_custom()\n"
 
     # Initialize browser and audition first shader
     ctrl_dat.module.refresh_browser()

@@ -7,7 +7,8 @@ import sys
 import time
 from td import *
 
-TD_ENGINE_DIR = r"C:\Users\Tolch\Documents\AI_Code\glsl_studies\td_engine"
+from pathlib import Path
+TD_ENGINE_DIR = str(Path(__file__).resolve().parent)
 if TD_ENGINE_DIR not in sys.path:
     sys.path.insert(0, TD_ENGINE_DIR)
 import td_glsl_studies as gs

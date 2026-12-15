@@ -3,6 +3,7 @@ Backup/
 .agents/
 .claude/
 .tdmcp/
+recordings/
 v1.toe
 *.toe.dir/
 

@@ -7,8 +7,9 @@ import re
 import sys
 from pathlib import Path
 
-REPO_ROOT = Path(r"C:\Users\Tolch\Documents\AI_Code\glsl_studies\glsl-studies-repo")
-OUT_PATH = Path(r"C:\Users\Tolch\Documents\AI_Code\glsl_studies\td_engine\catalog.json")
+ENGINE_DIR = Path(__file__).resolve().parent
+REPO_ROOT = ENGINE_DIR.parent / "glsl-studies-repo"
+OUT_PATH = ENGINE_DIR / "catalog.json"
 
 sys.path.insert(0, str(REPO_ROOT / "tools"))
 import studies as repo_studies  # noqa: E402

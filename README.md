@@ -54,20 +54,32 @@ En cualquier shader que exponga parámetros de cámara (`CAMERA`/`TARGET`, `CAM_
 - **Auto-FPS Adaptativo (`AUTO FPS`):** monitorea `performCHOP['fps']` cada 30 frames y reduce progresivamente `Resscale` (`1.0x → 0.75x → 0.5x → 0.35x → 0.25x`) si los FPS bajan de `42 FPS`.
 - **Botón `ALL OFF (FPS)` y `PREVIEW ON`:** apaga todos los shaders o la preview al instante mientras monitoreas `FPS`, `ms` y `% VRAM` en la barra superior.
 
+### 6. Show en Vivo: Presets, Audio/LFO, OSC y Salida Pro (`ui_livebar`)
+- **Portabilidad 100% Plug-and-Play:** Todas las rutas usan `Path(__file__).resolve().parent` y `project.folder`, funcionando al instante tras clonar el repo.
+- **Banco de Presets (`P1..P6` + `SAVE P#`):** Guarda y recupera escenas completas (los 4 slots `S1..S4`, `Mix`, `Blendmode`, `Speed`, `Uniforms`, `Color & Post` y cámara) en `td_engine/presets.json` con **crossfade suave** (`Crossfadesec`).
+- **Audio-Reactividad + LFO (`AUDIO`, `LFO`, `MOD PARS`):** Rack en `engine/audio_mod` (0 ms cuando está apagado) para modular `Camera Orbit (Yaw)`, `Hue Shift`, `Shader Speed` o `Cutaway (uOpen)`.
+- **Puente OSC (`OSC :9000`):** Escucha `/mix1..4`, `/pwr1..4`, `/resscale`, `/camyaw`, `/camzoom` y `/preset` para controlar el estudio desde TouchOSC, Ableton o controladores externos.
+- **Salida de Video y Grabación:**
+  - `OUT WIN`: abre `out_mix` en ventana sin bordes para 2.º monitor o proyector.
+  - `SPOUT` / `NDI`: salidas `TD_GLSL_Studies` (bypasseadas cuando están apagadas).
+  - `● REC MP4`: graba clips MP4 con timestamp en `recordings/`.
+- **Edición y Shaders Propios (`EDIT GLSL` / `SAVE CUSTOM`):** Abre el `.glsl` activo en tu editor externo o guarda variaciones dentro de `td_engine/custom_shaders/` (colección `custom`).
+
 ---
 
 ## Estructura del Repositorio
 
 ```text
 td_shaders_engine_studies/
-├── v1.13.toe                         # Proyecto TouchDesigner 2025+ listo para abrir
+├── v1.14.toe                         # Proyecto TouchDesigner 2025+ listo para abrir
 ├── td_engine/
 │   ├── build_catalog.py              # Indexa los 1,001 shaders → catalog.json
-│   ├── td_glsl_studies.py            # Transpilador GLSL, extractor de uniforms, favoritos y bypass VRAM
+│   ├── td_glsl_studies.py            # Transpilador GLSL, extractor de uniforms, favoritos, presets y bypass VRAM
 │   ├── build_td_studio.py            # Constructor procedural de /project1/glsl_studies_studio
 │   ├── render_showcase_thumbs.py     # Generador batch de miniaturas 256×144 para los 348 showcases
 │   ├── catalog.json                  # Metadatos indexados de los 1,001 shaders
 │   ├── favorites.json                # Lista persistente de shaders favoritos
+│   ├── presets.json                  # Banco de presets de escenas (P1..P6)
 │   └── showcase_thumbs/              # 348 miniaturas .jpg cacheadas localmente
 ├── .gitignore
 └── README.md
@@ -92,9 +104,9 @@ td_shaders_engine_studies/
    ```bash
    git clone https://github.com/gokayfem/glsl-studies.git glsl-studies-repo
    ```
-   *(Si colocas el proyecto en una ruta distinta a `C:\Users\Tolch\Documents\AI_Code\glsl_studies`, actualiza `REPO_ROOT`, `CATALOG_PATH` y `TD_ENGINE_DIR` en `td_engine/td_glsl_studies.py` y `td_engine/build_td_studio.py`, y vuelve a ejecutar `build_td_studio.build()` en TouchDesigner).*
+   *(Todas las rutas son 100% relativas a `project.folder` y `td_engine/`, no requiere editar ningún archivo).*
 
-3. **Abre `v1.13.toe` en TouchDesigner** y haz clic derecho en `/project1/glsl_studies_studio` → **View...** (o `op('/project1/glsl_studies_studio').openViewer()`).
+3. **Abre `v1.14.toe` en TouchDesigner** y haz clic derecho en `/project1/glsl_studies_studio` → **View...** (o `op('/project1/glsl_studies_studio').openViewer()`).
 
 4. *(Opcional)* **Reconstruir la interfaz o regenerar catálogo / miniaturas:**
    ```bash
